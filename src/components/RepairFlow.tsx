@@ -5,9 +5,10 @@ import { Sparkles, RefreshCw, X, ArrowRight, Check, Mic, Type, Circle, Calendar,
 interface RepairFlowProps {
     onClose: () => void;
     userState: any;
+    onComplete: (summary: string) => void;
 }
 
-export const RepairFlow: React.FC<RepairFlowProps> = ({ onClose, userState }) => {
+export const RepairFlow: React.FC<RepairFlowProps> = ({ onClose, userState, onComplete }) => {
     const [step, setStep] = useState(1);
     const [style, setStyle] = useState<"silent" | "talk" | "schedule" | null>(null);
     const [promptAnswer, setPromptAnswer] = useState("");
@@ -30,7 +31,7 @@ export const RepairFlow: React.FC<RepairFlowProps> = ({ onClose, userState }) =>
     return (
         <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex flex-col bg-stone-950"
+            className="fixed inset-0 z-[100] flex flex-col bg-stone-950"
         >
              {/* Header */}
              <div className="p-4 flex justify-between items-center border-b border-white/5">
@@ -188,7 +189,19 @@ export const RepairFlow: React.FC<RepairFlowProps> = ({ onClose, userState }) =>
                                 ))}
                             </div>
                              <button 
-                                onClick={() => setStep(5)}
+                                onClick={() => {
+                                    onComplete({
+                                        style: style === "talk" ? "talk_now" : style === "schedule" ? "schedule" : "silent",
+                                        consent: "accepted",
+                                        sealed: true,
+                                        prompts: {
+                                            a1: promptAnswer,
+                                            a2: "",
+                                            a3: nextAction
+                                        }
+                                    });
+                                    setStep(5);
+                                }}
                                 disabled={!nextAction}
                                 className={`w-full py-4 rounded-xl font-medium transition-all ${nextAction ? "bg-stone-100 text-stone-900 hover:bg-white" : "bg-stone-800 text-stone-600"}`}
                             >

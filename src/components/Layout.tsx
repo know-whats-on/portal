@@ -18,12 +18,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
       </div>
 
       {/* Content Area */}
-      <div className="flex-1 z-10 relative flex flex-col h-full overflow-hidden">
+      <div className="flex-1 relative z-10 flex flex-col overflow-hidden">
         {children}
       </div>
 
       {/* Bottom Navigation */}
-      <div className="z-20 absolute bottom-0 left-0 w-full bg-stone-950/80 backdrop-blur-xl border-t border-white/5 pb-safe pt-2">
+      <nav className="z-20 w-full bg-stone-950/80 backdrop-blur-xl border-t border-white/5 pb-safe pt-2 flex-shrink-0">
         <div className="flex justify-around items-center h-16 px-4">
           <NavButton 
             isActive={activeTab === "portal"} 
@@ -44,7 +44,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
             label="Library"
           />
         </div>
-      </div>
+      </nav>
     </div>
   );
 };

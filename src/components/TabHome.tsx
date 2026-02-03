@@ -1,25 +1,39 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Sparkles, MessageCircle, RefreshCw, X, ArrowRight, Check, Mic, Type, Bookmark, Heart, Shield, RefreshCcw, ToggleLeft, ToggleRight, Feather, MousePointer2, MoreHorizontal, Flag, Edit2, Link, Lock, Unlock, AlertTriangle } from "lucide-react";
+import { Sparkles, MessageCircle, RefreshCw, X, ArrowRight, Check, Mic, Type, Heart, Shield, RefreshCcw, Feather, MoreHorizontal, Flag, Link, Zap } from "lucide-react";
 import { RepairFlow } from "./RepairFlow";
+import { DebriefFlow } from "./DebriefFlow";
 
 interface TabHomeProps {
   userState: any;
   setUserState: any;
   engine: any;
   isOnline: boolean;
+  onboardingSkipped?: boolean;
+  setOnboardingSkipped?: (value: boolean) => void;
+  onShowCraftMagic: () => void;
 }
 
-export const TabHome: React.FC<TabHomeProps> = ({ userState, setUserState, engine, isOnline }) => {
+export const TabHome: React.FC<TabHomeProps> = ({ 
+  userState, 
+  setUserState, 
+  engine, 
+  isOnline, 
+  onboardingSkipped, 
+  setOnboardingSkipped,
+  onShowCraftMagic
+}) => {
   const [showSparkModal, setShowSparkModal] = useState(false);
   const [showRepairFlow, setShowRepairFlow] = useState(false);
+  const [showDebriefFlow, setShowDebriefFlow] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [isGeneratingPrompt, setIsGeneratingPrompt] = useState(false);
   
-  const { currentPrompt, hardDayMode, setHardDayMode, saveForLater, nextPrompt, isCharm, toggleCharm, addAgreement, reportPrompt } = engine;
+  const { currentPrompt, hardDayMode, setHardDayMode, saveForLater, nextPrompt, isCharm, toggleCharm, addAgreement, reportPrompt, generateNewPrompt, logMoment } = engine;
   const [showPromptMenu, setShowPromptMenu] = useState(false);
 
   return (
-    <div className={`px-5 pb-24 h-full flex flex-col ${!isOnline ? "pt-16" : "pt-12"}`}>
+    <div className={`px-5 pb-10 h-full flex flex-col ${!isOnline ? "pt-16" : "pt-12"} overflow-y-auto`}>
       {/* Header / Date */}
       <header className="flex justify-between items-end mb-8">
         <div>
@@ -41,33 +55,104 @@ export const TabHome: React.FC<TabHomeProps> = ({ userState, setUserState, engin
         </div>
       </header>
 
-      {/* Unpaired Empty State (Edge Case) */}
-      {!userState.partnerName && (
-        <section className="mb-8">
-            <div className="p-5 bg-stone-900/50 border border-dashed border-white/10 rounded-2xl flex flex-col items-center text-center">
-                <div className="w-10 h-10 bg-indigo-500/10 rounded-full flex items-center justify-center text-indigo-400 mb-3">
-                    <Link size={18} />
+      {/* Skip Onboarding Dismissible Card */}
+      <AnimatePresence>
+        {onboardingSkipped && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.3 }}
+            className="mb-6"
+          >
+            <div className="p-5 bg-gradient-to-br from-indigo-500/10 to-violet-500/10 border border-indigo-500/30 rounded-2xl">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 bg-indigo-500/20 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Sparkles size={18} className="text-indigo-400" />
                 </div>
-                <h3 className="text-sm font-medium text-stone-200 mb-1">Open a shared Portal</h3>
-                <p className="text-xs text-stone-500 mb-4 max-w-[240px]">
-                    Pairing keeps your prompts and signals shared. No contacts needed.
-                </p>
-                <div className="flex gap-3 w-full">
-                    <button className="flex-1 py-2 bg-indigo-600 text-white text-xs font-medium rounded-lg hover:bg-indigo-500">
-                        Generate Code
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-sm font-medium text-stone-200 mb-1">Welcome to Portal</h3>
+                  <p className="text-xs text-stone-400 mb-4 leading-relaxed">
+                    Start with today's Spark, or pair with your partner to share moments.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        const sparkCard = document.querySelector('[data-spark-card]');
+                        sparkCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        setOnboardingSkipped?.(false);
+                      }}
+                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-colors"
+                    >
+                      Start a Spark
                     </button>
-                    <button className="flex-1 py-2 bg-white/5 text-stone-400 text-xs font-medium rounded-lg hover:bg-white/10">
-                        Use Solo
+                    <button
+                      onClick={() => setOnboardingSkipped?.(false)}
+                      className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium rounded-lg transition-colors"
+                    >
+                      Dismiss
                     </button>
+                  </div>
                 </div>
+                <button
+                  onClick={() => setOnboardingSkipped?.(false)}
+                  className="w-6 h-6 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center flex-shrink-0 transition-colors"
+                  aria-label="Dismiss"
+                >
+                  <X size={12} className="text-stone-500" />
+                </button>
+              </div>
             </div>
-        </section>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Unpaired Empty State */}
+      <AnimatePresence>
+        {!userState.partnerName && (
+          <motion.section 
+            className="mb-8"
+            initial={{ opacity: 0, height: "auto" }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+              <div className="p-5 bg-stone-900/50 border border-dashed border-white/10 rounded-2xl flex flex-col items-center text-center">
+                  <div className="w-10 h-10 bg-indigo-500/10 rounded-full flex items-center justify-center text-indigo-400 mb-3">
+                      <Link size={18} />
+                  </div>
+                  <h3 className="text-sm font-medium text-stone-200 mb-1">Open a shared Portal</h3>
+                  <p className="text-xs text-stone-500 mb-4 max-w-[240px]">
+                      Pairing keeps your prompts and signals shared. No contacts needed.
+                  </p>
+                  <div className="flex gap-3 w-full">
+                      <button className="flex-1 py-2 bg-indigo-600 text-white text-xs font-medium rounded-lg hover:bg-indigo-500">
+                          Generate Code
+                      </button>
+                      <button 
+                          onClick={() => setUserState({...userState, partnerName: "Solo"})}
+                          className="flex-1 py-2 bg-white/5 text-stone-400 text-xs font-medium rounded-lg hover:bg-white/10"
+                      >
+                          Use Solo
+                      </button>
+                  </div>
+              </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {/* Today's Spark Card */}
-      <section className="mb-10 relative group">
+      <section className="mb-8 relative group" data-spark-card>
         <div className={`absolute -inset-0.5 rounded-2xl blur opacity-75 group-hover:opacity-100 transition duration-1000 ${hardDayMode ? "bg-stone-800" : "bg-gradient-to-br from-indigo-500/20 to-purple-500/20"}`}></div>
-        <div className={`relative w-full text-left bg-stone-900/80 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-xl transition-all ${userState.sparkCompleted ? "opacity-80" : ""}`}>
+        <div className={`relative w-full text-left bg-stone-900/80 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-xl transition-all ${isGeneratingPrompt ? "opacity-60" : ""}`}>
+          {isGeneratingPrompt && (
+            <div className="absolute inset-0 flex items-center justify-center bg-stone-900/50 backdrop-blur-sm rounded-2xl z-10">
+              <div className="flex flex-col items-center gap-2">
+                <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <span className="text-xs text-stone-400 tracking-wider">Crafting new prompt...</span>
+              </div>
+            </div>
+          )}
            {/* Context Menu Trigger */}
             <div className="absolute top-4 right-4 z-20">
                 <button 
@@ -90,28 +175,28 @@ export const TabHome: React.FC<TabHomeProps> = ({ userState, setUserState, engin
             </div>
 
           <div 
-             onClick={() => !userState.sparkCompleted && !showPromptMenu && setShowSparkModal(true)}
-             className={`cursor-pointer ${userState.sparkCompleted ? "cursor-default" : ""}`}
+             onClick={() => !showPromptMenu && setShowSparkModal(true)}
+             className="cursor-pointer"
              role="button"
-             tabIndex={userState.sparkCompleted ? -1 : 0}
+             tabIndex={0}
           >
             <div className="flex justify-between items-start mb-4 pr-8">
-                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold tracking-wider uppercase ${userState.sparkCompleted ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" : "bg-indigo-500/10 border-indigo-500/20 text-indigo-300"}`}>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-indigo-500/20 bg-indigo-500/10 text-indigo-300 text-[10px] font-bold tracking-wider uppercase">
                 <Sparkles size={10} />
                 {currentPrompt.category}
                 </div>
                 {userState.sparkCompleted && (
-                <div className="text-stone-500 text-xs flex items-center gap-1">
-                    <Check size={12} />
-                    {isOnline ? "Completed" : "Queued"}
+                <div className="text-emerald-400 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1">
+                    <Check size={10} />
+                    New Prompt Ready
                 </div>
                 )}
             </div>
-            <h3 className={`text-xl leading-relaxed font-medium mb-6 ${userState.sparkCompleted ? "text-stone-400 line-through decoration-stone-600" : "text-stone-200"}`}>
+            <h3 className="text-xl leading-relaxed font-medium mb-6 text-stone-200">
                 "{currentPrompt.text}"
             </h3>
             <div className="flex items-center justify-between text-stone-500 text-sm">
-                <span>{userState.sparkCompleted ? "See thread" : "Tap to answer"}</span>
+                <span>Tap to answer</span>
                 <div className="flex items-center gap-3">
                     {isCharm(currentPrompt.id) && <Heart size={14} className="text-rose-500 fill-rose-500" aria-label="Favorited" />}
                     <ArrowRight size={16} className="opacity-50" aria-hidden="true" />
@@ -122,12 +207,13 @@ export const TabHome: React.FC<TabHomeProps> = ({ userState, setUserState, engin
       </section>
 
       {/* Quick Actions */}
-      <section className="grid grid-cols-2 gap-4 mb-10">
+      <section className="grid grid-cols-2 gap-4 mb-8">
         <QuickAction 
           icon={<MessageCircle size={18} aria-hidden="true" />} 
           label="Debrief" 
-          sub="2 min check-in"
+          sub="10s check-in"
           color="bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+          onClick={() => setShowDebriefFlow(true)}
         />
         <QuickAction 
           icon={<RefreshCw size={18} aria-hidden="true" />} 
@@ -138,25 +224,28 @@ export const TabHome: React.FC<TabHomeProps> = ({ userState, setUserState, engin
         />
       </section>
 
-      {/* Recent Activity / Later Queue */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-            <h4 className="text-sm font-medium text-stone-400">Later Queue</h4>
-            <button className="text-xs text-stone-600 hover:text-stone-400 transition-colors">View all</button>
-        </div>
-        <div className="space-y-3">
-            {engine.savedQueue.length > 0 ? (
-                engine.savedQueue.map((p: any) => (
-                    <QueueItem key={p.id} title={p.text} time="Saved recently" />
-                ))
-            ) : (
-                // Empty State: Queue
-                <div className="text-center py-6 border border-dashed border-white/5 rounded-xl bg-white/5">
-                    <div className="text-stone-500 text-sm font-medium mb-1">All clear</div>
-                    <div className="text-stone-600 text-xs">Nothing waiting. Come back when you want a quick moment.</div>
-                </div>
-            )}
-        </div>
+      {/* Craft Magic Banner */}
+      <section className="mb-10">
+        <button 
+          onClick={onShowCraftMagic}
+          className="w-full p-6 bg-gradient-to-br from-indigo-600/20 to-violet-600/20 border border-indigo-500/30 rounded-2xl text-left relative overflow-hidden group transition-all active:scale-[0.98]"
+        >
+          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl -mr-16 -mt-16 group-hover:bg-indigo-500/20 transition-colors" />
+          <div className="flex items-start gap-4 relative z-10">
+            <div className="w-12 h-12 bg-indigo-500/20 rounded-xl flex items-center justify-center text-indigo-400 border border-indigo-500/20">
+              <Zap size={24} fill="currentColor" className="opacity-80" />
+            </div>
+            <div>
+              <h3 className="text-lg font-serif text-stone-100 mb-1">Craft magic</h3>
+              <p className="text-xs text-stone-400 leading-relaxed max-w-[200px]">
+                Generate AI ideas to spend quality time solo or with partner.
+              </p>
+            </div>
+            <div className="ml-auto self-center">
+              <ArrowRight size={20} className="text-indigo-400" />
+            </div>
+          </div>
+        </button>
       </section>
 
       {/* Modals */}
@@ -173,9 +262,27 @@ export const TabHome: React.FC<TabHomeProps> = ({ userState, setUserState, engin
         {showSparkModal && (
           <SparkModal 
             onClose={() => setShowSparkModal(false)} 
-            onComplete={() => {
-              setUserState({...userState, sparkCompleted: true, threadCount: userState.threadCount + 1});
+            onComplete={async (response: string) => {
+              logMoment('spark', { 
+                promptId: currentPrompt.id, 
+                response: { mode: 'text', value: response },
+                partnerAck: 'none'
+              });
+              // Immediately refresh the prompt instead of showing strikethrough
+              setUserState({...userState, sparkCompleted: true, threadCount: (userState.threadCount || 0) + 1});
               setShowSparkModal(false);
+              
+              setIsGeneratingPrompt(true);
+              try {
+                await generateNewPrompt();
+              } catch (error) {
+                console.error('AI generation failed, using next prompt:', error);
+                nextPrompt();
+              } finally {
+                setIsGeneratingPrompt(false);
+                // Clear the completed flag so the new one looks fresh
+                setTimeout(() => setUserState((prev: any) => ({...prev, sparkCompleted: false})), 500);
+              }
             }} 
             prompt={currentPrompt}
             onPass={() => {
@@ -190,10 +297,22 @@ export const TabHome: React.FC<TabHomeProps> = ({ userState, setUserState, engin
             toggleCharm={() => toggleCharm(currentPrompt)}
             addAgreement={addAgreement}
             isOnline={isOnline}
+            isGeneratingNext={isGeneratingPrompt}
           />
         )}
         {showRepairFlow && (
-            <RepairFlow onClose={() => setShowRepairFlow(false)} userState={userState} />
+            <RepairFlow 
+                onClose={() => setShowRepairFlow(false)} 
+                userState={userState} 
+                onComplete={(payload: any) => logMoment('repair', payload)}
+            />
+        )}
+        {showDebriefFlow && (
+            <DebriefFlow 
+                onClose={() => setShowDebriefFlow(false)} 
+                userState={userState} 
+                onComplete={(payload: any) => logMoment('debrief', payload)}
+            />
         )}
       </AnimatePresence>
     </div>
@@ -211,13 +330,6 @@ const QuickAction = ({ icon, label, sub, color, onClick }: any) => (
       <div className="text-[10px] opacity-60 uppercase tracking-wide">{sub}</div>
     </div>
   </button>
-);
-
-const QueueItem = ({ title, time }: any) => (
-  <div className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/5">
-    <span className="text-sm text-stone-300 truncate w-3/4">{title}</span>
-    <span className="text-xs text-stone-600">{time}</span>
-  </div>
 );
 
 const ReportModal = ({ onClose, onReport }: any) => {
@@ -253,17 +365,11 @@ const ReportModal = ({ onClose, onReport }: any) => {
 const SparkModal = ({ onClose, onComplete, prompt, onPass, onLater, isCharm, toggleCharm, addAgreement, isOnline }: any) => {
     const [step, setStep] = useState(0);
     const [response, setResponse] = useState("");
-    const [intent, setIntent] = useState("");
-    // Default to 'tap' if choices exist, else 'text'
     const [inputType, setInputType] = useState<"text" | "voice" | "tap">(
         prompt.choices ? "tap" : "text"
     );
     const [isSending, setIsSending] = useState(false);
-    
-    // Privacy State
     const [isShared, setIsShared] = useState(true);
-    
-    // Agreement Creation State
     const [showAgreementForm, setShowAgreementForm] = useState(false);
     const [agreementTitle, setAgreementTitle] = useState("");
     const [agreementRule, setAgreementRule] = useState("");
@@ -278,7 +384,7 @@ const SparkModal = ({ onClose, onComplete, prompt, onPass, onLater, isCharm, tog
     
     const handleCreateAgreement = () => {
         addAgreement(agreementTitle || "New Agreement", agreementRule || response, "", prompt.category);
-        onComplete();
+        onComplete(response);
     };
 
     if (showAgreementForm) {
@@ -325,7 +431,7 @@ const SparkModal = ({ onClose, onComplete, prompt, onPass, onLater, isCharm, tog
     return (
         <motion.div 
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/90 backdrop-blur-md"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-950/90 backdrop-blur-md"
         >
             <div className="bg-stone-900 border border-white/10 w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] relative">
                 
@@ -372,7 +478,7 @@ const SparkModal = ({ onClose, onComplete, prompt, onPass, onLater, isCharm, tog
                                         onClick={() => setInputType("tap")}
                                         className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${inputType === "tap" ? "bg-white/10 border-white/20 text-stone-200" : "bg-transparent border-transparent text-stone-600 hover:text-stone-400"}`}
                                     >
-                                        <MousePointer2 size={12} /> Tap
+                                        <Zap size={12} /> Tap
                                     </button>
                                 )}
                                 <button 
@@ -414,97 +520,66 @@ const SparkModal = ({ onClose, onComplete, prompt, onPass, onLater, isCharm, tog
                                         <button 
                                             key={choice}
                                             onClick={() => setResponse(choice)}
-                                            className={`w-full p-4 rounded-xl text-left text-sm border transition-all ${response === choice ? "bg-indigo-500/20 border-indigo-500/50 text-indigo-100" : "bg-stone-900 border-stone-800 text-stone-400 hover:bg-stone-800"}`}
+                                            className={`w-full p-4 rounded-xl text-left text-sm border transition-all ${response === choice ? "bg-indigo-500/20 border-indigo-500/50 text-indigo-100" : "bg-stone-950 border-white/5 text-stone-400 hover:bg-stone-800"}`}
                                         >
                                             {choice}
                                         </button>
                                     ))}
                                 </div>
                             )}
-
-                            <div>
-                                <label className="text-[10px] font-bold tracking-widest text-stone-600 uppercase mb-2 block">Intent Tag (Optional)</label>
-                                <div className="flex flex-wrap gap-2 mb-4">
-                                    {["Gentle", "Direct", "Playful", "Tired"].map(tag => (
-                                        <button
-                                            key={tag}
-                                            onClick={() => setIntent(tag === intent ? "" : tag)}
-                                            className={`px-3 py-1.5 rounded-lg text-xs border transition-all ${intent === tag ? "bg-indigo-500/20 border-indigo-500/40 text-indigo-300" : "bg-stone-900 border-stone-800 text-stone-500 hover:border-stone-600"}`}
-                                        >
-                                            {tag}
-                                        </button>
-                                    ))}
-                                </div>
-
-                                {/* Visibility Toggle */}
-                                <div className="flex items-center gap-3 py-2">
-                                    <button 
-                                        onClick={() => setIsShared(!isShared)}
-                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all ${isShared ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300" : "bg-stone-800 border-stone-700 text-stone-400"}`}
-                                    >
-                                        {isShared ? <Unlock size={12} /> : <Lock size={12} />}
-                                        {isShared ? "Shared with Partner" : "Private (Only Me)"}
-                                    </button>
-                                </div>
-                            </div>
                         </div>
                     ) : (
-                        <div className="text-center py-10 space-y-4">
-                            <motion.div 
-                                initial={{ scale: 0 }} animate={{ scale: 1 }}
-                                className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center mx-auto mb-4 shadow-[0_0_20px_rgba(99,102,241,0.4)]"
-                            >
-                                <Check size={32} className="text-white" />
-                            </motion.div>
-                            <h3 className="text-lg font-medium text-stone-200">
-                                {isShared ? (isOnline ? "Sent to Partner" : "Queued for Sync") : "Saved Privately"}
-                            </h3>
-                            <p className="text-stone-500 text-sm">
-                                {isShared ? (isOnline ? "No rush. You've added a thread." : "We'll send this when you're online.") : "This response is visible only to you."}
-                            </p>
+                        <div className="flex flex-col items-center text-center py-8">
+                            <div className="w-16 h-16 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mb-6">
+                                <Check size={32} />
+                            </div>
+                            <h3 className="text-xl font-medium text-stone-200 mb-2">Released</h3>
+                            <p className="text-stone-500 text-sm mb-8 italic">"Your thought is now a star in your shared sky."</p>
                             
-                            {/* Agreement Upsell */}
-                            {prompt.allowAgreement && (
-                                <motion.button
-                                    initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
-                                    onClick={() => setShowAgreementForm(true)}
-                                    className="mt-6 mx-auto flex items-center gap-3 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-left hover:bg-emerald-500/20 transition-colors group w-full"
+                            <div className="w-full space-y-3">
+                                <button 
+                                    onClick={() => onComplete(response)}
+                                    className="w-full py-4 bg-indigo-600 text-white rounded-xl font-medium"
                                 >
-                                    <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                                        <Shield size={18} />
-                                    </div>
-                                    <div>
-                                        <div className="text-emerald-200 font-medium text-sm group-hover:underline">Turn into Agreement?</div>
-                                        <div className="text-emerald-500/70 text-xs">Save this as a shared norm.</div>
-                                    </div>
-                                    <ArrowRight size={16} className="text-emerald-500 ml-auto opacity-50" />
-                                </motion.button>
-                            )}
+                                    Done
+                                </button>
+                                {prompt.allowAgreement && (
+                                    <button 
+                                        onClick={() => setShowAgreementForm(true)}
+                                        className="w-full py-4 bg-white/5 text-stone-300 rounded-xl font-medium flex items-center justify-center gap-2"
+                                    >
+                                        <Shield size={16} /> Make it an Agreement
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     )}
                 </div>
 
-                <div className="p-4 border-t border-white/5 bg-stone-900">
-                    {step === 0 ? (
-                        <div className="flex flex-col gap-3">
-                            <button 
-                                onClick={handleSend}
-                                className={`w-full py-3 rounded-xl font-medium transition-all ${response.length > 0 || inputType === "voice" ? "bg-indigo-600 text-white shadow-lg shadow-indigo-900/20 hover:bg-indigo-500" : "bg-stone-800 text-stone-500 cursor-not-allowed"}`}
-                            >
-                                {isShared ? (isOnline ? "Send Spark" : "Save & Queue") : "Save Privately"}
-                            </button>
-                            <div className="flex gap-3">
-                                <button onClick={onPass} className="flex-1 py-2 text-xs text-stone-600 font-medium hover:text-stone-400 transition-colors">Pass / New Prompt</button>
-                                <button onClick={onLater} className="flex-1 py-2 text-xs text-stone-600 font-medium hover:text-stone-400 transition-colors">Save for Later</button>
+                {step === 0 && (
+                    <div className="p-6 border-t border-white/5 bg-stone-950/50">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-2">
+                                <div className={`w-10 h-6 rounded-full p-1 transition-colors cursor-pointer ${isShared ? "bg-indigo-600" : "bg-stone-800"}`} onClick={() => setIsShared(!isShared)}>
+                                    <motion.div animate={{ x: isShared ? 16 : 0 }} className="w-4 h-4 bg-white rounded-full shadow-sm" />
+                                </div>
+                                <span className="text-xs text-stone-500">{isShared ? "Shared Portal" : "Private Entry"}</span>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={onLater} className="px-3 py-1.5 text-xs text-stone-500 hover:text-stone-300">Later</button>
+                                <button onClick={onPass} className="px-3 py-1.5 text-xs text-stone-500 hover:text-stone-300">Shuffle</button>
                             </div>
                         </div>
-                    ) : (
-                        <button onClick={onComplete} className="w-full py-3 bg-stone-800 text-stone-300 hover:bg-stone-700 rounded-xl font-medium transition-all">
-                            Close
+                        <button 
+                            onClick={handleSend}
+                            disabled={!response.trim() || isSending}
+                            className="w-full py-4 bg-stone-100 disabled:bg-stone-800 text-stone-900 disabled:text-stone-600 rounded-xl font-bold uppercase tracking-widest text-sm transition-all active:scale-[0.98]"
+                        >
+                            Release
                         </button>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
         </motion.div>
     );
-};
+}

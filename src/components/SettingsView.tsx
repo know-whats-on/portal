@@ -1,12 +1,14 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowLeft, Shield, EyeOff, Trash2, Download, Bell, AlertTriangle, List, Check, Lock, ChevronRight, Moon, MessageSquare, Zap, RefreshCw } from "lucide-react";
+import { ArrowLeft, Shield, EyeOff, Trash2, Download, Upload, Bell, AlertTriangle, List, Check, Lock, ChevronRight, Moon, MessageSquare, Zap, RefreshCw, User, LogOut } from "lucide-react";
 import { SafetyResources } from "./SafetyResources";
 import { PortalPlusStore } from "./PortalPlusStore";
+import { toast } from "sonner@2.0.3";
 
 interface SettingsProps {
     onBack: () => void;
     onHideMode: () => void;
+    onResetOnboarding: () => void;
     engine: any;
 }
 
@@ -15,14 +17,101 @@ const CATEGORIES = [
   "Two-Min Debrief", "Signals", "Appreciation", "Context", "Repair", "Lightness"
 ];
 
-export const SettingsView: React.FC<SettingsProps> = ({ onBack, onHideMode, engine }) => {
+export const SettingsView: React.FC<SettingsProps> = ({ onBack, onHideMode, onResetOnboarding, engine }) => {
     const [showSafety, setShowSafety] = useState(false);
     const [showCategories, setShowCategories] = useState(false);
     const [showStore, setShowStore] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
+    const [showWipeConfirm, setShowWipeConfirm] = useState(false);
+    const [showProfile, setShowProfile] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     if (showSafety) return <SafetyResources onClose={() => setShowSafety(false)} />;
     if (showStore) return <PortalPlusStore onBack={() => setShowStore(false)} />;
+
+    if (showProfile) {
+        return (
+            <div className="flex flex-col h-full px-5 pt-12 pb-24">
+                <header className="flex items-center gap-4 mb-8">
+                    <button onClick={() => setShowProfile(false)} className="p-2 -ml-2 rounded-full hover:bg-white/10 text-stone-400">
+                        <ArrowLeft size={20} />
+                    </button>
+                    <h1 className="text-xl font-serif text-stone-100 tracking-tight">Profile & Data</h1>
+                </header>
+                
+                <div className="space-y-6">
+                    <div className="flex flex-col items-center py-6">
+                        <div className="w-20 h-20 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-400 mb-4 border border-indigo-500/30">
+                            <User size={40} />
+                        </div>
+                        <h2 className="text-xl font-medium text-stone-100">{localStorage.getItem('portal_userName') || 'Alex'}</h2>
+                        <p className="text-stone-500 text-sm italic">Connected to {localStorage.getItem('portal_partnerName') || 'Partner'}</p>
+                    </div>
+
+                    <Section title="Data Portability">
+                        <SettingItem 
+                            icon={<Download size={18} />}
+                            label="Export Data"
+                            sub="Save all memories as a JSON file."
+                            action={<Download size={16} />}
+                            onClick={() => {
+                                engine.exportData();
+                                toast.success("Data exported successfully");
+                            }}
+                        />
+                        <SettingItem 
+                            icon={<Upload size={18} />}
+                            label="Import Data"
+                            sub="Restore from a previous export."
+                            action={<Upload size={16} />}
+                            onClick={() => fileInputRef.current?.click()}
+                        />
+                        <input 
+                            type="file" 
+                            ref={fileInputRef} 
+                            className="hidden" 
+                            accept=".json"
+                            onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                    const reader = new FileReader();
+                                    reader.onload = (event) => {
+                                        const success = engine.importData(event.target?.result as string);
+                                        if (success) {
+                                            toast.success("Data imported. Reloading...");
+                                            setTimeout(() => window.location.reload(), 1500);
+                                        } else {
+                                            toast.error("Import failed. Invalid file.");
+                                        }
+                                    };
+                                    reader.readAsText(file);
+                                }
+                            }}
+                        />
+                    </Section>
+
+                    <Section title="Account Actions">
+                        <SettingItem 
+                            icon={<RefreshCw size={18} className="text-amber-500" />}
+                            label="Reset Session"
+                            sub="Restart onboarding but keep data."
+                            onClick={() => {
+                                onResetOnboarding();
+                                toast.success("Returning to onboarding...");
+                            }}
+                        />
+                        <SettingItem 
+                            icon={<Trash2 size={18} className="text-rose-500" />}
+                            label="Delete Account & Data"
+                            sub="Irreversible. Wipe everything."
+                            isDestructive
+                            onClick={() => setShowWipeConfirm(true)}
+                        />
+                    </Section>
+                </div>
+            </div>
+        )
+    }
 
     if (showCategories) {
         return (
@@ -122,6 +211,17 @@ export const SettingsView: React.FC<SettingsProps> = ({ onBack, onHideMode, engi
             </header>
 
             <div className="space-y-6">
+                {/* Profile Control */}
+                <Section title="Profile">
+                    <SettingItem 
+                        icon={<User size={18} />}
+                        label="Profile & Data"
+                        sub="Manage your identity and export history."
+                        action={<ChevronRight size={16} className="text-stone-600" />}
+                        onClick={() => setShowProfile(true)}
+                    />
+                </Section>
+
                 {/* Content Control */}
                 <Section title="Content">
                     <SettingItem 
@@ -157,23 +257,6 @@ export const SettingsView: React.FC<SettingsProps> = ({ onBack, onHideMode, engi
                     />
                 </Section>
 
-                {/* Data Management */}
-                <Section title="Data Management">
-                    <SettingItem 
-                        icon={<Download size={18} />}
-                        label="Export Data"
-                        sub="Download your history as JSON."
-                        action={<button className="text-stone-500 hover:text-indigo-400"><Download size={16} /></button>}
-                    />
-                    <SettingItem 
-                        icon={<Trash2 size={18} className="text-rose-500" />}
-                        label="Delete All Data"
-                        sub="Irreversible. Clears local storage."
-                        isDestructive
-                        action={<button className="text-stone-500 hover:text-rose-500"><Trash2 size={16} /></button>}
-                    />
-                </Section>
-
                 {/* Portal Plus Teaser */}
                 <Section title="Portal Plus">
                     <div 
@@ -191,6 +274,48 @@ export const SettingsView: React.FC<SettingsProps> = ({ onBack, onHideMode, engi
                     </div>
                 </Section>
             </div>
+
+            {/* Wipe Data Confirmation Modal */}
+            <AnimatePresence>
+                {showWipeConfirm && (
+                    <motion.div 
+                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-stone-950/90 backdrop-blur-md"
+                    >
+                        <motion.div 
+                            initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }}
+                            className="bg-stone-900 border border-rose-500/20 w-full max-w-sm rounded-2xl shadow-2xl p-6"
+                        >
+                            <div className="flex items-center gap-3 mb-4 text-rose-400">
+                                <AlertTriangle size={24} />
+                                <h3 className="font-medium text-lg">Delete Everything?</h3>
+                            </div>
+                            <p className="text-stone-400 text-sm mb-6">
+                                This will permanently delete all your threads, charms, agreements, and settings. This action cannot be undone.
+                            </p>
+                            
+                            <div className="space-y-3">
+                                <button 
+                                    onClick={() => {
+                                        engine.wipeAllData();
+                                        setShowWipeConfirm(false);
+                                        window.location.reload();
+                                    }}
+                                    className="w-full py-3 bg-rose-600 text-white rounded-xl font-medium hover:bg-rose-500 transition-colors"
+                                >
+                                    Yes, Wipe My Data
+                                </button>
+                                <button 
+                                    onClick={() => setShowWipeConfirm(false)}
+                                    className="w-full py-3 text-stone-400 hover:text-stone-200 transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </motion.div>
     );
 };

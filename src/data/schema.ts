@@ -1,4 +1,4 @@
-export type MomentType = 'spark' | 'signal' | 'repair';
+export type MomentType = 'spark' | 'signal' | 'repair' | 'debrief';
 export type MomentStatus = 'local' | 'queued' | 'sent' | 'received';
 export type Visibility = 'private' | 'shared';
 
@@ -60,13 +60,18 @@ export interface RepairPayload {
   sealed: boolean;
 }
 
+export interface DebriefPayload {
+  mood: string;
+  response: string;
+}
+
 export interface Moment {
   momentId: string;
   type: MomentType;
   createdAt: number;
   authorId: string;
   visibility: Visibility;
-  payload: SparkPayload | SignalPayload | RepairPayload;
+  payload: SparkPayload | SignalPayload | RepairPayload | DebriefPayload;
   status: MomentStatus;
 }
 
